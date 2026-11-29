@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Checks tools/mksite.py without an emulator: the Glovebox box goes beside the patcher, with the newest release's
+"""robot stuff
+
+Checks tools/mksite.py without an emulator: the Glovebox box goes beside the patcher, with the newest release's
 download, or with a link to the releases page when there is no release.
 
     python3 tests/sitehost.py
