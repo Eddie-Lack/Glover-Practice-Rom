@@ -5,7 +5,7 @@
 
 The practice code costs a few CPU cycles on each frame. During a load the game's own work fills the CPU, so a
 load can end a video frame earlier or later, depending on where the boundary falls. This does not change
-gameplay (CLAUDE.md). The route therefore keys its input to the game's frames, and the test checks four things
+gameplay (ROBOTS.md). The route therefore keys its input to the game's frames, and the test checks four things
 separately:
 
 - logic: in each level, the game's state on every game frame is the same as retail's (any of the video frames of

@@ -1570,7 +1570,7 @@ back to the rubber ball by game frame 31, and one given at frame 40 gone a frame
 Every hook costs a few CPU cycles on each game frame, even with every feature off. During a load the game's
 own work fills the CPU. A load can end a video frame earlier or later than in retail. Measured: a few dozen
 more instructions a frame in `PracticePrintTimers` moved the start of Atlantis 1 by a game frame, and a
-different change moved it back. Such small timing differences are allowed (CLAUDE.md), but keep the work with
+different change moved it back. Such small timing differences are allowed (ROBOTS.md), but keep the work with
 every feature off as small as possible: each hook checks whether it has anything to do and returns at once. The
 faithfulness test reports load times ([testing.md](testing.md)).
 
