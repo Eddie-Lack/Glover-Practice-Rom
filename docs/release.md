@@ -93,6 +93,11 @@ The version is `X.Y.Z` (major, minor, patch). The tag `vX.Y.Z` on HEAD sets it. 
    until a tag rule is added: Settings, Environments, `github-pages`, "Deployment branches and tags", add a tag
    rule `v*`. Without it the run fails with "Tag ... is not allowed to deploy to github-pages". "Run workflow" from
    `main` still works.
+
+   GitHub Pages names a deployment after the commit the run is on. A run on the same commit as the last deployment
+   reports success, but the site keeps the old page. This happens when the release's tag points to the commit that
+   the daily run last published. Then commit something to `main` and use "Run workflow" with the release's tag.
+   Check the version on glover.love afterwards.
 8. After the release, start the next changelog section and commit:
 
    ```sh
