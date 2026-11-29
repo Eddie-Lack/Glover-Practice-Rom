@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Write glover.love's index.html: a release's patch page with the Glovebox box beside the patcher.
+"""robot stuff
+
+Write glover.love's index.html: a release's patch page with the Glovebox box beside the patcher.
 
     mksite.py PATCHPAGE.html GLOVEBOX.json OUT.html
 
