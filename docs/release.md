@@ -1,3 +1,5 @@
+robot stuff
+
 # Releasing
 
 A release is a git tag `vX.Y.Z` on a commit, and a GitHub release for that tag with the patch and the patch page
