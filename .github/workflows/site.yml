@@ -1,8 +1,4 @@
-# Publishes the patch page of a release at glover.love (GitHub Pages, source "GitHub Actions"), with the
-# Glovebox box beside the patcher (tools/mksite.py, site/glovebox.html).
-# It runs when a release is published, beta releases too, and once a day, which picks up a new Glovebox release.
-# "Run workflow" on the Actions tab publishes the page of the newest release, or of the tag given. A
-# repository_dispatch of type glovebox-release (sent by Glovebox's release with a token) publishes at once.
+# Publishes the patch page of a release + Glovebox at glover.love
 name: Patch page site
 
 on:
