@@ -66,6 +66,7 @@ jobs:
           # With no Glovebox release (or no answer), the box links to its releases page.
           gh api repos/Eddie-Lack/glovebox/releases/latest > glovebox.json || echo '{}' > glovebox.json
           python3 tools/mksite.py patchpage.html glovebox.json out/index.html
+          cp -r site/music out/music
           touch out/.nojekyll
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5

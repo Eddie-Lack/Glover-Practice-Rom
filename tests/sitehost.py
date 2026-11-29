@@ -5,6 +5,7 @@ download, or with a link to the releases page when there is no release.
     python3 tests/sitehost.py
 """
 import json
+import re
 import os
 import subprocess
 import sys
@@ -51,6 +52,16 @@ def main():
                 problems.append(f"with a release, the page lacks {want!r}")
         if "{{" in page:
             problems.append("a {{...}} was left unfilled")
+        for want in ('class="player"', 'id="mp-prev"', 'id="mp-play"', 'id="mp-next"', 'id="mp-mute"'):
+            if want not in page:
+                problems.append(f"the page lacks the music player's {want}")
+        if page.find('class="player"') < page.find("</main>") or page.find('class="player"') > page.find("</body>"):
+            problems.append("the music player is not at the end of the page")
+        for track in re.findall(r'"(music/[^"]+)"', page):
+            if not os.path.isfile(os.path.join(ROOT, "site", track)):
+                problems.append(f"the player names {track}, which site/ lacks")
+        if not re.findall(r'"(music/[^"]+)"', page):
+            problems.append("the player names no tracks")
         if 'const VERSION = "1.0.0"' not in page:
             problems.append("the patch page's own script changed")
         for text in ("{}", "", '{"message": "Not Found"}'):
@@ -62,7 +73,8 @@ def main():
     if problems:
         print("FAIL sitehost: " + "; ".join(problems))
         sys.exit(1)
-    print("PASS sitehost: the Glovebox box is filled from a release, and links to the releases page without one")
+    print("PASS sitehost: the Glovebox box is filled from a release, and links to the releases page without one; "
+          "the music player is at the end, and its tracks are in site/music")
 
 
 if __name__ == "__main__":

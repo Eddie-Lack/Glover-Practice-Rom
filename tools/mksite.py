@@ -6,7 +6,8 @@
 PATCHPAGE is the patch page attached to a release of this ROM. GLOVEBOX.json is GitHub's answer for Glovebox's
 newest release (`gh api repos/Eddie-Lack/glovebox/releases/latest`). It may be `{}`: the box then links to the
 releases page. The box is site/glovebox.html. The patch page itself is not changed, so the pages of older releases
-work too.
+work too. The music player (site/player.html) goes at the end of the page; its tracks are in site/music, which
+the site workflow copies next to the page.
 """
 import html
 import json
@@ -55,6 +56,12 @@ def box(release):
                 .replace("{{VERSION_LINE}}", version_line))
 
 
+def player():
+    """The music player's HTML, without its leading comment."""
+    text = open(os.path.join(ROOT, "site", "player.html")).read()
+    return text[text.index("-->") + 3:].lstrip("\n")
+
+
 def main():
     page_path, release_path, out = sys.argv[1:4]
     page = open(page_path).read()
@@ -64,11 +71,12 @@ def main():
         release = {}
     if not isinstance(release, dict):
         release = {}
-    for mark in ("</head>", "</main>"):
+    for mark in ("</head>", "</main>", "</body>"):
         if page.count(mark) != 1:
             sys.exit(f"mksite: the patch page needs exactly one {mark}")
     page = page.replace("</head>", STYLE + "</head>")
     page = page.replace("</main>", "</main>\n\n" + box(release))
+    page = page.replace("</body>", player() + "</body>")
     open(out, "w").write(page)
     print(f"{out}: {len(page)} bytes, Glovebox {release.get('tag_name') or 'no release'}")
 
