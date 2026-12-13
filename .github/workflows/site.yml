@@ -35,6 +35,16 @@ jobs:
       - uses: actions/checkout@v6
         with:
           ref: main
+      # The page at /hboat comes from a private repository, read with a deploy key. The site is published
+      # without the page when the key is missing or the repository cannot be read.
+      - name: Get the hboat page
+        continue-on-error: true
+        uses: actions/checkout@v6
+        with:
+          repository: Eddie-Lack/hboat
+          ssh-key: ${{ secrets.HBOAT_KEY }}
+          path: hboat
+          persist-credentials: false
       - name: Get the patch page
         env:
           GH_TOKEN: ${{ github.token }}
@@ -63,6 +73,7 @@ jobs:
           gh api repos/Eddie-Lack/glovebox/releases/latest > glovebox.json || echo '{}' > glovebox.json
           python3 tools/mksite.py patchpage.html glovebox.json out/index.html
           cp -r site/music out/music
+          if [ -f hboat/hboat.html ]; then cp hboat/hboat.html out/hboat.html; fi
           touch out/.nojekyll
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5

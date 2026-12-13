@@ -92,6 +92,10 @@ The version is `X.Y.Z` (major, minor, patch). The tag `vX.Y.Z` on HEAD sets it. 
    which picks up a new Glovebox release. Beta releases count too. Check the run on the
    Actions tab. "Run workflow" there publishes the page of the newest release again, or of a tag that you give.
 
+   The same run adds the page at glover.love/hboat. Its file, `hboat.html`, is in the private repository
+   `Eddie-Lack/hboat`. The run reads it with a deploy key (a key that can read one repository), kept in the secret
+   `HBOAT_KEY`. Without the key the site is published without that page.
+
    A run that starts from a release runs on the release's tag. The `github-pages` environment allows only `main`
    until a tag rule is added: Settings, Environments, `github-pages`, "Deployment branches and tags", add a tag
    rule `v*`. Without it the run fails with "Tag ... is not allowed to deploy to github-pages". "Run workflow" from
