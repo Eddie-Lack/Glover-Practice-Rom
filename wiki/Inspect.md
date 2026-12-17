@@ -248,11 +248,11 @@ This changes the game's timing slightly. Use it for study and not for timed prac
 
 A band of black and white blocks at the bottom of the picture. On each video frame it shows the frame counters, the level, and whether the game is loading, saving or waiting. A capture of the video can then be read by a tool, `tools/stripdecode.py`, which measures the video rate, the loads, the saves and the lag frames
 
-The guide for a capture is [docs/timing-strip.md](../docs/timing-strip.md)
+The guide for a capture is _[docs/timing-strip.md](https://github.com/Eddie-Lack/Glover-Practice-Rom/blob/main/docs/timing-strip.md)_
 
 The band covers 28 lines near the bottom of the picture. It is saved with **Save settings** (Settings menu): with it saved, it shows from the first logo after the console starts
 
-It changes the game's timing a little: it takes a moment of each video frame. The game's logic stays the same. The menu has a "For video captures. Save settings keeps it" warning
+It takes a moment of each video frame. Loads take a little longer, and the first moments of a level can play out a little differently. Play after that is the same. The menu has a "For video captures. Save settings keeps it" warning
 
 ## Memory corruption
 
