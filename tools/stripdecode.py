@@ -466,8 +466,11 @@ class Run:
     def __init__(self, kind, first):
         self.kind, self.first, self.last = kind, first, first
         self.acts = collections.Counter()
+        self.cost_us = 0  # the strip's own time in the span, from the video frames read
 
     def add(self, row):
+        if row is self.first or row["vi"] != self.last["vi"]:
+            self.cost_us += row["cost_us"]
         self.last = row
         self.acts[ACTIVITY[row["activity"]] if row["activity"] < len(ACTIVITY) else "?"] += 1
 
@@ -618,9 +621,10 @@ def loads_table(good, out):
         table.append({
             "kind": kind, "start_time": f"{a['time']:.4f}", "end_time": f"{b['time']:.4f}",
             "video_frames": (step16(a["vi"], b["vi"]) & 0xFFFF) + 1,
-            "seconds_by_cpu": "", "level_before": level_name(a["level"]), "level_after": level_name(b["level"]),
+            "level_before": level_name(a["level"]), "level_after": level_name(b["level"]),
             "game_frames": step16(a["game_frame"], b["game_frame"]),
             "activity": " ".join(f"{k}:{v}" for k, v in run.acts.most_common()),
+            "strip_ms": f"{run.cost_us / 1000:.1f}",
         })
 
     prev = None
@@ -649,7 +653,7 @@ def loads_table(good, out):
     out.append("Loads, saves and waits for the music (video frames, at the console's rate):")
     for t in table:
         out.append(f"  {t['kind']}: {t['start_time']} s, {t['video_frames']} video frames, {t['level_before']} to "
-                   f"{t['level_after']}; the game thread: {t['activity']}")
+                   f"{t['level_after']}; the game thread: {t['activity']}; the strip's own time: {t['strip_ms']} ms")
     return table
 
 
@@ -702,7 +706,6 @@ def main(argv=None):
               f"{'each field' if fields else 'each frame'} as a picture; {share * 100:.0f}% of the calibration "
               f"pictures decode", file=sys.stderr)
         rows = []
-        prev_vi = None
         for index, t, data, err, margin in decode_frames(a.capture, meta, fields, (x0, y0, bw, bh), a.start,
                                                           a.duration):
             row = {"frame": index, "time": t, "ok": 1 if data else 0, "error": err, "margin": f"{margin:.2f}",
@@ -710,14 +713,29 @@ def main(argv=None):
             if data:
                 row.update(fields_of(data))
                 row["level_name"] = level_name(row["level"])
-                if prev_vi is not None:
-                    row["vi_step"] = step16(prev_vi, row["vi"])
-                prev_vi = row["vi"]
             rows.append(row)
             if index % 3000 == 0 and index:
                 print(f"  {index} frames", file=sys.stderr)
+        swapped = 0
+        if fields:
+            # Capture cards often mark the field order wrong for the console's 240-line picture. The two fields of
+            # a frame are put in the order of their video frame counts; each keeps its place's time.
+            for i in range(0, len(rows) - 1, 2):
+                f1, f2 = rows[i], rows[i + 1]
+                if f1["ok"] and f2["ok"] and step16(f1["vi"], f2["vi"]) < 0:
+                    keep1 = {k: f1[k] for k in ("frame", "time")}
+                    keep2 = {k: f2[k] for k in ("frame", "time")}
+                    rows[i], rows[i + 1] = dict(f2, **keep1), dict(f1, **keep2)
+                    swapped += 1
+        prev_vi = None
+        for row in rows:
+            if row["ok"]:
+                if prev_vi is not None:
+                    row["vi_step"] = step16(prev_vi, row["vi"])
+                prev_vi = row["vi"]
         summary = [f"Capture: {a.capture} ({meta['w']}x{meta['h']}, {meta['fps']:.4f} frames a second, "
-                   f"field order {meta['field_order']}); read {'by field' if fields else 'by frame'}",
+                   f"field order {meta['field_order']}); read {'by field' if fields else 'by frame'}"
+                   + (f"; the fields of {swapped} frames were in the other order" if swapped else ""),
                    f"Band: x {x0:.1f}, y {y0:.1f}, block {bw:.2f} by {bh * BLOCK_H:.2f} pixels"]
         levels, loads = analyse(rows, meta, summary)
         write_csv(prefix + ".frames.csv", COLUMNS, [dict(r, time=f"{r['time']:.6f}") for r in rows])

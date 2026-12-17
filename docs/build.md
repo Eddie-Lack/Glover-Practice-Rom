@@ -1593,7 +1593,9 @@ read back by `tools/stripdecode.py`.
   then a CRC-16/CCITT-FALSE of them (polynomial 0x1021, start 0xFFFF) as 2 bytes, then zeros.
 - White is 0xFFFF and black is 0x0001 in RGBA 5551. The writes go through KSEG1 (no cache), as 64-bit stores.
 - When the buffer on the screen changed at this video frame, it holds a new picture, and the whole band is written.
-  Otherwise only the blocks whose bit changed are written. The loader's screen and any other buffer get no band.
+  Otherwise only the blocks whose bit changed are written, and every 16 video frames the whole band again. At boot
+  the game once drew over the band's lower rows of the buffer on the screen; that frame failed its CRC. The loader's
+  screen and any other buffer get no band.
 - Each video frame's bytes also go to `strip.log[vi % 64]` (`tests/strip.py` reads it).
 
 | Byte | Value |
@@ -1630,7 +1632,8 @@ repeated: `-fps_mode passthrough`) and takes each frame's time from the `showinf
   where the most of 8 frames pass the CRC.
 - **Fields:** a capture card that takes the 240-line picture as 480i weaves two video frames into one frame. The
   decoder then reads each field as a picture. `--fields auto` tries both ways and keeps the better one; a capture
-  marked as interlaced is tried by field first.
+  marked as interlaced is tried by field first. The two fields of a frame are put in the order of their VI counts,
+  since cards often mark the wrong field order.
 - **Each frame:** the mean of the middle of each block, against the halfway point of the ruler's white and black.
   A frame fails as "outside", "no strip", "ruler", "crc" or "version".
 - **The analysis:** the steps of the VI count between frames give repeats and gaps in the capture. The video rate
@@ -1643,11 +1646,19 @@ repeated: `-fps_mode passthrough`) and takes each frame's time from the `showinf
 
 ### Cost and limits
 
-- Measured in the emulator: 487 microseconds of the strip's thread a video frame on average, 821 at most (emulator
-  counts). The strip encodes its own time, so a capture on a console gives the real cost.
-- The strip's time delays the scheduler within the video frame. The game's logic is the same: `faithful.py
-  --with-strip` checks it. Loads can end a video frame earlier or later.
-- Frames caught while the band is being written can fail the CRC. A few failed at boot in the tests.
+- Measured in the emulator (mupen64plus's CPU counter): 395 microseconds of the strip's thread a video frame on
+  average, 805 at most, on the video frames where the buffer changes. The strip encodes its own time (byte 23, up
+  to 480 microseconds), so a capture on a console gives the real cost. The decoder adds it up for each load.
+- The strip's time comes before the scheduler's in each video frame. During a load the game thread has less time,
+  and the load ends later. In the emulator's route from power-on, Atlantis 1 started on video frame 3,390 in place
+  of 3,369, and Atlantis 2 on 7,002 in place of 6,978. The game's time step follows the time that a frame took, so
+  Atlantis 2's first game frames took other steps (game frames 6 and 8 in place of 7); from game frame 10 the state
+  was the same as in retail.
+  `faithful.py --with-strip` checks this ([testing.md](testing.md#results)). Loads measured with the strip are
+  that much longer than without it.
+- Frames caught while the band is being written can fail the CRC.
+- The emulator's CPU counter gives a video rate of 57.8 a second, not 59.8. Its counter does not keep the console's
+  time, so the rate by the CPU clock is only checked on a console.
 - Not yet run on a console. The scan-out of the band starts about 13 milliseconds after the interrupt, and the
   writes take under 1 millisecond, but the VI's filters on a console may blur the edges of the blocks.
 

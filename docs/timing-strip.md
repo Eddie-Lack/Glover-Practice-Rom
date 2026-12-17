@@ -17,9 +17,13 @@ save again.
 
 ## Make a test clip first
 
-Record 30 seconds with the strip on, anywhere. Run the decoder on it (below). The summary's second line must say
-that most frames decoded, for example `Frames decoded: 1790 (99.4%)`. If few frames decode, check the capture
-settings before the long captures.
+Record 30 seconds with the strip on, anywhere. Run the decoder on it (below), and open `capture.summary.txt`:
+
+- `Frames decoded` must be near 100 percent, for example `Frames decoded: 1790 (99.4%)`.
+- `Video frames between decoded capture frames` should be almost all `1`. A capture at 60 frames a second sees
+  each video frame once. Many `0` (repeats) and `2` (gaps) mean that the capture drops or doubles frames.
+
+If few frames decode, or the steps are not 1, check the capture settings before the long captures.
 
 ## What to record
 
@@ -80,6 +84,13 @@ Options, for a capture that does not decode:
 - `--debug-image` writes `capture.strip.pgm`, a picture with the place where the decoder looked.
 - `--geometry X,Y,W,H` gives the band's place by hand, in the capture's pixels.
 - `--start S --duration D` reads only a part of the capture.
+
+## What the strip changes
+
+The strip takes some of the console's time on each video frame. The decoder reports it: "Strip cost" in the
+summary, and "the strip's own time" for each load. In the emulator a load took about 2 percent longer with the
+strip on, and the first game frames after it took other time steps. Play itself was the same. Compare loads between
+captures that all have the strip on.
 
 ## What to send back
 

@@ -114,15 +114,24 @@ static u32 QueueCount(OSMesgQueue *q) {
     return n < 0 ? 0 : n > 15 ? 15 : (u32)n;
 }
 
-/* CRC-16/CCITT-FALSE: polynomial 0x1021, start 0xFFFF. */
+/* CRC-16/CCITT-FALSE: polynomial 0x1021, start 0xFFFF. A table of each byte's CRC keeps the strip's time short. */
+static u16 crcTable[256];
+
+static void CrcInit(void) {
+    for (int i = 0; i < 256; i++) {
+        u16 crc = (u16)(i << 8);
+        for (int b = 0; b < 8; b++) {
+            crc = (crc & 0x8000) ? (u16)((crc << 1) ^ 0x1021) : (u16)(crc << 1);
+        }
+        crcTable[i] = crc;
+    }
+}
+
 static u16 Crc16(const u8 *p, int n) {
     u16 crc = 0xFFFF;
 
     for (int i = 0; i < n; i++) {
-        crc ^= (u16)(p[i] << 8);
-        for (int b = 0; b < 8; b++) {
-            crc = (crc & 0x8000) ? (u16)((crc << 1) ^ 0x1021) : (u16)(crc << 1);
-        }
+        crc = (u16)((crc << 8) ^ crcTable[(crc >> 8) ^ p[i]]);
     }
     return crc;
 }
@@ -229,16 +238,20 @@ static void Interrupt(void) {
         u32 *base = (u32 *)(((u32)fb & 0x1FFFFFFF) | 0xA0000000);
         /* The buffer on the screen changed at this interrupt: it holds a new picture without the band. Otherwise it
          * still holds the band of the last interrupt, and only the blocks that changed are written. */
-        int all = changed || !strip.valid;
+        /* Every 16 video frames the whole band is written again: something else may have drawn over it. */
+        int all = changed || !strip.valid || (vi & 15) == 0;
         if (all) {
             for (int c = 0; c < STRIP_COLS; c++) {
                 Block(base, c, 0, (c & 1) ? BLACK : WHITE);
             }
         }
-        for (int i = 0; i < STRIP_BITS; i++) {
-            u8 bit = bits[i >> 3] >> (7 - (i & 7)) & 1;
-            if (all || bit != (lastBits[i >> 3] >> (7 - (i & 7)) & 1)) {
-                Block(base, i % STRIP_COLS, 1 + i / STRIP_COLS, bit ? WHITE : BLACK);
+        for (u32 byte = 0; byte < sizeof(bits); byte++) {
+            u8 diff = all ? 0xFF : bits[byte] ^ lastBits[byte];
+            for (int b = 0; diff != 0; b++, diff <<= 1) {
+                if (diff & 0x80) {
+                    int i = byte * 8 + b;
+                    Block(base, i % STRIP_COLS, 1 + i / STRIP_COLS, (bits[byte] << b & 0x80) ? WHITE : BLACK);
+                }
             }
         }
         for (u32 i = 0; i < sizeof(bits); i++) {
@@ -280,6 +293,7 @@ void StripApply(void) {
         return;
     }
     if (!created) {
+        CrcInit();
         osCreateMesgQueue((OSMesgQueue *)queueMem, queueBuf, ARRAY_COUNT(queueBuf));
         osCreateThread(threadMem, 8, Thread, NULL, threadStack + sizeof(threadStack), STRIP_PRIORITY);
         osStartThread(threadMem);

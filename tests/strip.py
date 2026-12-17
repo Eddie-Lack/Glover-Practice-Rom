@@ -5,16 +5,21 @@ Atlantis 1 with fixed random input, its end (which saves to the EEPROM), the end
 Atlantis 2. On each frame that the emulator shows, it keeps the picture (the VI's output, as a capture card sees it)
 and the values that the practice ROM logged for each video frame (strip.log).
 
-Then it makes four captures with ffmpeg and runs tools/stripdecode.py on each:
+Then it makes five captures with ffmpeg and runs tools/stripdecode.py on each:
 
 - lossless, at the emulator's size;
 - scaled to 1280 by 720 and compressed with H.264 at a low quality;
-- the lossless one with one frame in 50 left out (a capture that drops frames);
-- every two pictures woven into one interlaced frame of a 480i capture, at half the rate.
+- the lossless one with every frame of one video frame in 50 left out (a capture that drops frames);
+- every two pictures woven into one interlaced frame of a 480i capture, at half the rate;
+- the same, marked with the wrong field order.
 
 Every frame that decodes must hold exactly the values that the ROM logged for its video frame count. Nearly every
 frame that shows the strip must decode. The decoder must find the frames left out, the level visits of Atlantis 1
 and 2 with the game frames that the ROM counted, the load between them and the save at the end of Atlantis 1.
+
+The strip's log is also checked against the game frame count read from RAM on each frame of the emulator. The
+emulator never shows two video frames in a row, so the log itself, as a capture without gaps, must give each game
+frame's length and the video rate by the CPU clock.
 
 It needs ffmpeg with libx264."""
 import concurrent.futures
@@ -99,6 +104,8 @@ def run(emu, sym, args):
     seen_count = 0
     shown = 0  # pictures given to the capture
     level_frames = {}  # level -> the most frameCount2 seen in it
+    samples = []  # (video frame count, frameCount2, level) read from RAM on each frame of the emulator
+    vi_count = sym("__osViIntrCount")
     step, wait = "flythrough", 0
     held = None
 
@@ -128,6 +135,8 @@ def run(emu, sym, args):
             seen_count = count
         if mode in (4, 5):
             level_frames[level] = max(level_frames.get(level, 0), emu.r32(frame_count2))
+        # The game's own counters, read by the emulator and not by the strip.
+        samples.append((emu.r32(vi_count) & 0xFFFF, emu.r32(frame_count2) & 0xFFFF, level))
         w, h, pic = screen(emu)
         if w * h == 0:
             pass  # the video plugin shows nothing yet
@@ -187,6 +196,14 @@ def run(emu, sym, args):
           f"(emulator counts)")
     if not emu.r8(strip + STRIP_ON):
         emu.fail("the strip is not on")
+    # The strip's log against the game's counters read from RAM: the game frame and the level of a sample must be
+    # those that the strip wrote at the start of the same video frame, or one game frame later.
+    off = [(vi, fc, lv) for vi, fc, lv in samples if vi in truth and
+           not (0 <= (fc - (truth[vi][10] << 8 | truth[vi][11])) & 0xFFFF <= 1)]
+    print(f"strip: {len(samples)} samples of the game's counters, {len(off)} off the strip's log")
+    if len(off) > len(samples) // 100:
+        vi, fc, lv = off[0]
+        emu.fail(f"video frame {vi}: frameCount2 was {fc} in RAM, the strip wrote {truth[vi].hex()}")
     # The values kept, for a look at the decoded files after the test.
     with open(os.path.join(out, "truth.json"), "w") as f:
         json.dump({"size": size, "level_frames": level_frames, "truth": {vi: p.hex() for vi, p in truth.items()}}, f)
@@ -206,6 +223,10 @@ def verify(emu, out, raw_path, size, truth, level_frames):
         "woven": (os.path.join(out, "woven.mkv"),
                   ["-i", raw_path, "-vf", f"scale={w}:{h // 2}:flags=area,tinterlace=mode=merge,"
                    "setfield=tff", "-c:v", "ffv1"]),
+        # The same, marked with the wrong field order, as some capture cards do.
+        "woven_bff": (os.path.join(out, "woven_bff.mkv"),
+                      ["-i", raw_path, "-vf", f"scale={w}:{h // 2}:flags=area,tinterlace=mode=merge,"
+                       "setfield=bff", "-c:v", "ffv1"]),
     }
     def produce(name, make):
         path = caps[name][0]
@@ -257,9 +278,10 @@ def verify(emu, out, raw_path, size, truth, level_frames):
         "h264": caps["h264"][1],
         "dropped": ["-i", raw_path, "-vf", f"select='not({expr})'", "-fps_mode", "passthrough", "-c:v", "ffv1"],
         "woven": caps["woven"][1],
+        "woven_bff": caps["woven_bff"][1],
     }
-    # The other three at once: each decode is one ffmpeg and one Python process.
-    with concurrent.futures.ThreadPoolExecutor(3) as pool:
+    # The others at once: each decode is one ffmpeg and one Python process.
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
         jobs = {name: pool.submit(produce, name, make) for name, make in makes.items()}
         for name, job in jobs.items():
             judge(name, job.result())
@@ -283,7 +305,15 @@ def verify(emu, out, raw_path, size, truth, level_frames):
     for vi in vis:
         row = dict(stripdecode.fields_of(truth[vi]), frame=len(full), time=vi / 60.0, ok=1, error="")
         full.append(row)
-    table = stripdecode.levels_table(full, [])
+    lines = []
+    table, full_loads = stripdecode.analyse(full, {"fps": 60.0}, lines)
+    rate_line = next((l for l in lines if l.startswith("Video rate by the console's CPU clock")), "")
+    cpu_rate = float(rate_line.split(": ")[1].split()[0]) if rate_line else 0.0
+    if not 55 < cpu_rate < 65:
+        emu.fail(f"the log as a capture: the video rate by the CPU clock is {cpu_rate}")
+    if {"load", "save"} - {t["kind"] for t in full_loads}:
+        emu.fail("the log as a capture: no load or no save found")
+    print(f"strip: the log as a capture: {len(full)} video frames; {rate_line}")
     a1 = [t for t in table if t["level"] == trace.ATLANTIS1 and "level" in t["modes"].split(" ")]
     if not a1:
         emu.fail("the log as a capture: no level visit of Atlantis 1")
@@ -314,5 +344,11 @@ def verify(emu, out, raw_path, size, truth, level_frames):
     if more != len(dropped):
         emu.fail(f"dropped: the decoder found {more} more video frames lost; {len(dropped)} were left out")
     print(f"strip: dropped: {len(dropped)} video frames left out, {more} more video frames lost")
-    if "read by field" not in results["woven"][3]:
-        emu.fail("woven: the decoder did not read the fields")
+    for name in ("woven", "woven_bff"):
+        if "read by field" not in results[name][3]:
+            emu.fail(f"{name}: the decoder did not read the fields")
+        back = [r for r in results[name][0] if r["vi_step"] not in ("", "0") and int(r["vi_step"]) < 0]
+        if back:
+            emu.fail(f"{name}: the video frame count goes back at frame {back[0]['frame']}")
+    if "in the other order" not in results["woven_bff"][3]:
+        emu.fail("woven_bff: the decoder did not put the fields in order")

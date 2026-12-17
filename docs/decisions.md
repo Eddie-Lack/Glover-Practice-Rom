@@ -170,7 +170,7 @@ gives what it is, the cost, the risks, and a recommendation. The owner marks an 
   cartwheel are tested. The others are not tested one by one and may crash; the menu warns.
 - **Spawn or move actors.** Place an enemy, a platform or a pick-up anywhere. Risk: crashes, saves with broken
   data. Recommendation: later. **Yes.**
-  **Built.** Inspect menu: "Spawn actor" (the third last item) and Z on an actor's details page. Spawned: a garib, a
+  **Built.** Inspect menu: "Spawn actor" (the fourth last item) and Z on an actor's details page. Spawned: a garib, a
   garib that gives a life, power-ups, and enemies of the types that the level has. Moved: any actor but the
   camera, the glove, the ball, landscape, water and cameo actors; a platform with no motion becomes a platform
   that the game brings up to date, so its collision follows. Not spawned: platforms, landscape, water, bosses,
@@ -194,7 +194,7 @@ gives what it is, the cost, the risks, and a recommendation. The owner marks an 
   code read the controllers more often. Cost: a day. Risk: the serial interface is shared with the game, and
   extra reads change the game's timing and lag, so it cannot be on during faithful practice. Recommendation:
   only as a separate science tool, off by default, with a warning that the timing changes. **Yes, as a science tool, off by default**, with a warning that the timing changes.
-  **Built.** Inspect menu, "Show missed taps" (the second last item), with the warning in place of the key help. A
+  **Built.** Inspect menu, "Show missed taps" (the third last item), with the warning in place of the key help. A
   thread of the practice code reads controller 1 about every 5 ms, and the input display shows the taps that
   began and ended between two game reads. Details and limits in [build.md](build.md#the-extra-controller-reads);
   `tests/missedtaps.py`.
