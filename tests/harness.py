@@ -224,7 +224,8 @@ def main():
     ap.add_argument("--gfx", default="rice", choices=["rice", "angrylion"])
     ap.add_argument("--out", default=None)
     ap.add_argument("--frames", type=int, default=None, help="a length the test may use")
-    ap.add_argument("--features", default="off", choices=["off", "on"], help="practice features during the test")
+    ap.add_argument("--features", default="off", choices=["off", "on", "strip"],
+                    help="practice features during the test (strip: off, but with the timing strip on)")
     ap.add_argument("--save-from", help="start with a copy of this save folder (another test's OUT/save)")
     ap.add_argument("--verbose", action="store_true")
     a = ap.parse_args()

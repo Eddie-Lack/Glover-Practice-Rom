@@ -581,7 +581,7 @@ static void ApplyNote(void) {
     u32 settingsSize = Be16(noteBuf + 0x0C);
     u8 *const flags[] = { &settings.ballNormal, &settings.menuPauses, &settings.hudShadow, &settings.timerFrames,
                           &settings.inputHistory, &settings.debugPad, &settings.splitByCrystal, &settings.debugPadL,
-                          &settings.instantReset };
+                          &settings.instantReset, &settings.timingStrip };
 
     if ((noteBuf[5] & CPAK_PART_SETTINGS) && Be32(p) == SETTINGS_MAGIC && p[4] == SETTINGS_VERSION) {
         Copy((u8 *)&settings, p, sizeof(Settings));

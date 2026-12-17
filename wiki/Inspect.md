@@ -16,6 +16,7 @@ Views of the game's state
 | Hide objects | _Sub menu_, see below |
 | Spawn actor | Spawn an actor, see below |
 | Show missed taps | Show taps that the game does not read, see below |
+| Timing strip | Blocks at the bottom of the picture that a video capture can be read from, see below |
 | Memory corruption | _Sub menu_ |
 
 ## Actors
@@ -242,6 +243,16 @@ This needs the input display _(see [HUD](HUD.md))_
 The game reads the controller once a game frame. If a button tap starts and ends between two reads, it never reaches the game. With this on, the console also reads controller 1 about every 5 milliseconds. The input display shows the buttons of missed taps in orange, with a count
 
 This changes the game's timing slightly. Use it for study and not for timed practice. If a read fails, it turns itself off. The menu has a "Timing changes! Needs the input display" warning
+
+## Timing strip
+
+A band of black and white blocks at the bottom of the picture. On each video frame it shows the frame counters, the level, and whether the game is loading, saving or waiting. A capture of the video can then be read by a tool, `tools/stripdecode.py`, which measures the video rate, the loads, the saves and the lag frames
+
+The guide for a capture is [docs/timing-strip.md](../docs/timing-strip.md)
+
+The band covers 28 lines near the bottom of the picture. It is saved with **Save settings** (Settings menu): with it saved, it shows from the first logo after the console starts
+
+It changes the game's timing a little: it takes a moment of each video frame. The game's logic stays the same. The menu has a "For video captures. Save settings keeps it" warning
 
 ## Memory corruption
 

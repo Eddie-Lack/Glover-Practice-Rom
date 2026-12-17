@@ -12,7 +12,8 @@ same input on the same game frame even when a load takes a video frame more or l
 While a level runs, every RAM_EVERY game frames, it also records the lower 4 MB of RAM (ramcheck.py).
 
 With --features off (the default) the script turns off every practice feature on the first frame, if the ROM is
-the practice ROM: every HUD item, and the Easy ball controls (settings.ballNormal). The in-game timer fix stays
+the practice ROM: every HUD item, and the Easy ball controls (settings.ballNormal). --features strip does the same, then
+turns the timing strip on. The in-game timer fix stays
 on; this route plays no level with a bonus timer, so it changes nothing here."""
 import json
 import os
@@ -115,10 +116,12 @@ def run(emu, sym, args):
             # default bindings (a reset, a savestate). The route turns them off in both runs.
             for i in layout.SETTINGS_BINDINGS:
                 emu.w8(settings + i, 0)
-        if f == 1 and args.features == "off" and settings is not None:
+        if f == 1 and args.features in ("off", "strip") and settings is not None:
             emu.w8(settings + layout.SETTINGS_BALL_NORMAL, 1)
             for i in range(layout.HUD_COUNT):
                 emu.w8(settings + layout.SETTINGS_HUD + layout.HUD_PLACE_SIZE * i, 0)
+        if f == 1 and args.features == "strip" and settings is not None:
+            emu.w8(settings + layout.SETTINGS_TIMING_STRIP, 1)
         if step == "flythrough":
             # Start during the flythrough would open the title menu, and from there the level select does not
             # start a level. So Start comes during the logos.

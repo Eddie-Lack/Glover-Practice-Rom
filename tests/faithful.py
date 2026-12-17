@@ -22,6 +22,7 @@ separately:
 It reports how many video frames each load took on both ROMs; a difference there does not fail the test.
 
 --with-features also runs the practice ROM with its default features on, and reports the same comparison.
+--with-strip also runs it with every feature off but the timing strip, and fails if its logic or lag differ.
 The traces go to build/tests/faithful/. All runs use angrylion: the video plugin changes the game's timing in the
 emulator, so traces from different plugins differ."""
 import argparse
@@ -168,6 +169,7 @@ def compare(label, retail, practice, retail_ram=None, practice_ram=None, check_p
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--with-features", action="store_true")
+    ap.add_argument("--with-strip", action="store_true", help="also run with only the timing strip on")
     ap.add_argument("--reuse-retail", action="store_true", help="use the retail trace of the last run")
     a = ap.parse_args()
     if a.reuse_retail:
@@ -179,6 +181,10 @@ def main():
     if a.with_features:
         on, _ = record("practice-features", harness.PRACTICE_ROM, harness.PRACTICE_ELF, "on")
         compare("features on", retail, on, check_picture=False)
+    if a.with_strip:
+        # The strip draws on the picture and changes the VI's event queue, so only the logic and the lag count.
+        strip, _ = record("practice-strip", harness.PRACTICE_ROM, harness.PRACTICE_ELF, "strip")
+        ok = compare("timing strip on", retail, strip, check_picture=False) and ok
     sys.exit(0 if ok else 1)
 
 
