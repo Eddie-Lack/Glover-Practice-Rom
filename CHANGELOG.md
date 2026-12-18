@@ -1,6 +1,6 @@
 # Changelog
 
-## Not yet released
+## 0.9.42 (2026-12-17)
 
 - Inspect: "Timing strip" shows a band of blocks at the bottom of the picture. A video capture of it can be read by `tools/stripdecode.py`, which measures the video rate, loads, saves and lag.
 
