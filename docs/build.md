@@ -1565,6 +1565,103 @@ taints the run (`BT_OTHER`). Setting the power-up earlier fails: `tests/warpgive
 back to the rubber ball by game frame 31, and one given at frame 40 gone a frame later. A level with no intro timer
 (bonus levels) uses the 150 frames. The three items are the last of the menu because the tests reach "Go", "Reset", the early title and the demos by the number of presses of down.
 
+## The timing strip
+
+The Inspect menu's "Timing strip" (`practice/src/strip.c`, `practice/include/strip.h`; the owner's guide is
+[timing-strip.md](timing-strip.md)). A video frame (VI frame) is one picture of the video signal: about 60 a second
+on NTSC. On each one the strip writes a band of blocks into the frame buffer on the screen. A capture of the video is
+read back by `tools/stripdecode.py`.
+
+### The thread
+
+- The scheduler's thread receives the VI's message (666, `VIDEO_MSG`) on `sched.retraceMQ` on every video frame. It
+  starts before the practice segment is loaded, so it has no hook.
+- While the strip is on, `StripApply` points the VI's event at a queue of the practice code instead
+  (`osViSetEvent(queue, 666, 1)`). A thread of priority 125 waits on it: above the scheduler (120), below the PI
+  manager (150) and the VI manager (254). For each message it writes the band, then sends the same message on to
+  `sched.retraceMQ` without blocking. The scheduler then runs as before, a little later in the video frame.
+- When the strip is off, `StripApply` points the event back at `sched.retraceMQ`, and the thread waits for good. No
+  game code changes. The thread and its queue are made on first use only. `PracticeInit` applies the saved setting,
+  and `PracticeClearText` applies a change from the menu.
+
+### The band
+
+- 36 columns of blocks of 8 by 4 pixels, from x 16 to 304 and y 204 to 231 of the 320 by 240 buffer. NTSC shows
+  lines 0 to 236.
+- Row 0 is the ruler: white, black, white and so on. The decoder finds the band and its threshold from it.
+- Rows 1 to 6 hold 216 bits, most significant bit first, row by row. White is 1. The bits are the 24 bytes below,
+  then a CRC-16/CCITT-FALSE of them (polynomial 0x1021, start 0xFFFF) as 2 bytes, then zeros.
+- White is 0xFFFF and black is 0x0001 in RGBA 5551. The writes go through KSEG1 (no cache), as 64-bit stores.
+- When the buffer on the screen changed at this video frame, it holds a new picture, and the whole band is written.
+  Otherwise only the blocks whose bit changed are written, and every 16 video frames the whole band again. At boot
+  the game once drew over the band's lower rows of the buffer on the screen; that frame failed its CRC. The loader's
+  screen and any other buffer get no band.
+- Each video frame's bytes also go to `strip.log[vi % 64]` (`tests/strip.py` reads it).
+
+| Byte | Value |
+| --- | --- |
+| 0 | the version, 1 |
+| 1 | flags, from bit 0: the scheduler sends a frame message at this video frame (its own test, `schedRetraceCounts[0] + 1 >= desiredFrameRate` and no graphics task); a graphics task is running; `codeDrawingRequest` is 0; `gfxIsDrawing` is 0; an EEPROM request waits; the controller is busy; the game is paused; the practice menu is open |
+| 2, 3 | the VI count (`__osViIntrCount`) |
+| 4, 5 | the CPU counter divided by 256 (5.46 microseconds) |
+| 6, 7 | the frame messages counted from flag bit 0 |
+| 8, 9 | the controller reads of the practice code (`Frame` in `input.c`) |
+| 10, 11 | `frameCount2`, the game frame |
+| 12, 13 | `frameCount`, the level's game frame |
+| 14, 15 | `dispFrameCount`, the pictures drawn |
+| 16, 17 | the changes of the buffer on the screen |
+| 18 | the tag of the picture on the screen: the low byte of the `dispFrameCount` at which it was drawn |
+| 19 | `gameInfo.level` |
+| 20 | `gameInfo.mode` (low 4 bits), and what the game thread does (high 4 bits): 0 waits for a frame message, 1 runs, 2 waits for a DMA, 3 waits on another queue, 4 waits for the music (`PrepareSong`), 5 decompresses, 6 waits for the draw thread, 7 runs practice code, 8 other |
+| 21 | `practice.levelStarts` |
+| 22 | the messages waiting in `main_msgQ` (low 4 bits) and `gfx_msgQ` (high 4 bits), at most 15 |
+| 23 | `desiredFrameRate` (2 bits); the picture shows practice text; the thread missed a video frame; the strip's own time on the previous video frame in steps of 32 microseconds, at most 15 steps (high 4 bits) |
+
+The game thread's activity comes from `mainThread`'s saved state, queue and program counter. The program counter
+ranges are the functions' addresses in the ROM: `PrepareSong` to `PlaySample`, `MusHandleAsk` to
+`MusHandleSetVolume` when the return address is in `PrepareSong`, `DecompressWriteByte` to `DoBoss`, and `StopDrawing`
+to `CollideActorInsideSphere`. The tag of byte 18 is set by `PracticePrintTimers` for the buffer being drawn.
+
+### The decoder
+
+`tools/stripdecode.py` needs Python 3 and ffmpeg only. It reads the capture with ffmpeg (no frame dropped or
+repeated: `-fps_mode passthrough`) and takes each frame's time from the `showinfo` filter.
+
+- **The place:** it averages 24 frames from across the capture, finds the ruler row by its pattern, and fits the
+  blocks. Then it tries places near that fit (shifts of one or two blocks, a few rows and heights) and keeps the one
+  where the most of 8 frames pass the CRC.
+- **Fields:** a capture card that takes the 240-line picture as 480i weaves two video frames into one frame. The
+  decoder then reads each field as a picture. `--fields auto` tries both ways and keeps the better one; a capture
+  marked as interlaced is tried by field first. The two fields of a frame are put in the order of their VI counts,
+  since cards often mark the wrong field order.
+- **Each frame:** the mean of the middle of each block, against the halfway point of the ruler's white and black.
+  A frame fails as "outside", "no strip", "ruler", "crc" or "version".
+- **The analysis:** the steps of the VI count between frames give repeats and gaps in the capture. The video rate
+  comes from the capture's clock (a fit over the whole capture) and from the CPU counter. Level visits are spans with
+  the same level and `practice.levelStarts`; repeated frames are left out. A game frame's length is the number of
+  video frames between two steps of `frameCount2`, counted only across frames one video frame apart. Lag is a game
+  frame longer than `desiredFrameRate`. A load is a span with `codeDrawingRequest` at 0, a save a span with an EEPROM
+  request or the controller busy, and a music wait a span in `PrepareSong`. A gap of more than 3 video frames ends a
+  span.
+
+### Cost and limits
+
+- Measured in the emulator (mupen64plus's CPU counter): 395 microseconds of the strip's thread a video frame on
+  average, 805 at most, on the video frames where the buffer changes. The strip encodes its own time (byte 23, up
+  to 480 microseconds), so a capture on a console gives the real cost. The decoder adds it up for each load.
+- The strip's time comes before the scheduler's in each video frame. During a load the game thread has less time,
+  and the load ends later. In the emulator's route from power-on, Atlantis 1 started on video frame 3,390 in place
+  of 3,369, and Atlantis 2 on 7,002 in place of 6,978. The game's time step follows the time that a frame took, so
+  Atlantis 2's first game frames took other steps (game frames 6 and 8 in place of 7); from game frame 10 the state
+  was the same as in retail.
+  `faithful.py --with-strip` checks this ([testing.md](testing.md#results)). Loads measured with the strip are
+  that much longer than without it.
+- Frames caught while the band is being written can fail the CRC.
+- The emulator's CPU counter gives a video rate of 57.8 a second, not 59.8. Its counter does not keep the console's
+  time, so the rate by the CPU clock is only checked on a console.
+- Not yet run on a console. The scan-out of the band starts about 13 milliseconds after the interrupt, and the
+  writes take under 1 millisecond, but the VI's filters on a console may blur the edges of the blocks.
+
 ## Cost
 
 Every hook costs a few CPU cycles on each game frame, even with every feature off. During a load the game's

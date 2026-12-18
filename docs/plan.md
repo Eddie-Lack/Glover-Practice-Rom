@@ -382,7 +382,7 @@ Not tested: hardware, Project64 and RMG. The Expansion Pak message has been seen
   draws a camera icon above the last digit of the score, and MODIFIED like every other taint. [build.md](build.md#camera-speed).
   `tests/camspeed.py`.
 
-- Show the taps that the game missed (Inspect, second last item; off by default, with a warning that the timing
+- Show the taps that the game missed (Inspect, third last item; off by default, with a warning that the timing
   changes): done. A thread of the practice code reads controller 1 about every 5 ms and counts the taps that began
   and ended between two game reads; the input display shows them in orange. Details and limits in
   [build.md](build.md#the-extra-controller-reads); `tests/missedtaps.py`.
@@ -393,6 +393,13 @@ Not tested: hardware, Project64 and RMG. The Expansion Pak message has been seen
   freeze, random bits, flip a bit; eight of them) and "Flip one random bit" in a region. Own random generator;
   writes only to RAM below the practice segment and above its data; the HUD shows "MODIFIED pokes".
   [build.md](build.md#memory-corruption); `tests/corrupt.py`.
+- Timing strip (Inspect, second last item; off by default; saved with the settings): done. A band of blocks at the
+  bottom of the picture, written on every video frame by a thread that the VI's event reaches before the scheduler
+  while the strip is on. It holds the VI count, the game frame, the frame messages, the draws, the level, the load and
+  save flags, what the game thread does and a CRC. `tools/stripdecode.py` reads a video capture of it with ffmpeg
+  and writes a table of frames, level visits, loads and saves, and a summary. It is the timing strip of milestone 5
+  of g64coopdx's console-faithful plan; the owner's captures on a console are next. [build.md](build.md#the-timing-strip),
+  [timing-strip.md](timing-strip.md); `tests/strip.py`, `faithful.py --with-strip`.
 - The team's early title menu (Warp, 9th item; 10th goes back): done. `TitleScreen` stays at its retail address and
   the hook `PracticeDoMenu` calls it in place of `DoMenu`. [build.md](build.md#the-early-title-menu);
   [game.md](game.md#the-early-title-menu); `tests/titlemenu.py`. A warp from the game's title menu also works now.

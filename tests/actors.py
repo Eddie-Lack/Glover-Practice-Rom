@@ -103,10 +103,10 @@ def run(emu, sym, args):
     if not enemy_types:
         emu.fail("Atlantis 1 has no enemies")
 
-    # 1. Spawn through the menu: Inspect, the third last item (UP three times from the first), the first kind.
+    # 1. Spawn through the menu: Inspect, the fourth last item (UP four times from the first), the first kind.
     garibs = emu.r32s(sym("numGaribs"))
     yield from press(emu, *C_ALL)
-    for b in ["DOWN"] * 5 + ["A", "UP", "UP", "UP", "A"]:  # Inspect (6th item), then its third last item, Spawn actor
+    for b in ["DOWN"] * 5 + ["A", "UP", "UP", "UP", "UP", "A"]:  # Inspect (6th item), then its fourth last item, Spawn actor
         yield from press(emu, b)
     count = emu.r32(sym("spawnKindCount"))
     kinds = [emu.r8(sym("spawnKinds") + i) for i in range(count)]

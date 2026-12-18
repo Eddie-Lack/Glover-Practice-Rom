@@ -61,6 +61,7 @@ typedef struct Settings {
     /* 0x50 */ u8 unused;       /* the HUD slots that no item uses (HUD_SLOTS) were the room for these */
     /* 0x51 */ u8 debugPadL;    /* 1: with debugPad, L on controller 2 marks every level and garib as done */
     /* 0x52 */ u8 instantReset; /* 1: Reset loads the state saved on the level's first game frame (savestate.h) */
+    /* 0x53 */ u8 timingStrip;  /* 1: the timing strip is on (strip.h) */
 } Settings;
 
 /* The settings as saved in EEPROM blocks 56 to 63, which the game never uses: 64 bytes. */
@@ -68,7 +69,8 @@ typedef struct SavedSettings {
     /* 0x00 */ u16 magic;
     /* 0x02 */ u8 version;
     /* 0x03 */ u8 flags; /* one bit for each of ballNormal to splitByCrystal, in that order, then debugPadL */
-    /* 0x04 */ u16 hudOn; /* bit n: HUD item n is on; bit 15: instantReset (bits 13 to 15 have no HUD item) */
+    /* 0x04 */ u16 hudOn; /* bit n: HUD item n is on; bit 14: timingStrip; bit 15: instantReset (bits 13 to 15
+                        * have no HUD item) */
     /* 0x06 */ u8 hudPlace[HUD_SLOTS][2]; /* slots HUD_COUNT and the next hold menuOpacity, menuAcross, menuDown, and
                                          * in the last byte trainerLog (low nibble) and trainerHold (high nibble) */
     /* 0x20 */ u16 bindButtons[BIND_SLOTS];

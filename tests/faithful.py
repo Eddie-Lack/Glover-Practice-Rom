@@ -22,6 +22,7 @@ separately:
 It reports how many video frames each load took on both ROMs; a difference there does not fail the test.
 
 --with-features also runs the practice ROM with its default features on, and reports the same comparison.
+--with-strip also runs it with every feature off but the timing strip, and fails if its logic or lag differ.
 The traces go to build/tests/faithful/. All runs use angrylion: the video plugin changes the game's timing in the
 emulator, so traces from different plugins differ."""
 import argparse
@@ -105,9 +106,13 @@ def differences(common, frames_a, frames_b, part, same=exact):
     return real, len(differ) - len(real)
 
 
-def compare(label, retail, practice, retail_ram=None, practice_ram=None, check_picture=True):
+SETTLE_LIMIT = 30  # game frames
+
+
+def compare(label, retail, practice, retail_ram=None, practice_ram=None, check_picture=True, settle=False):
     """Prints the comparison and returns True if the logic, the lag in play, the picture (when check_picture) and
-    the RAM are the same."""
+    the RAM are the same. With SETTLE, a level that started on another video frame may differ in its first
+    SETTLE_LIMIT game frames; those are reported and left out."""
     ok = True
     a, b = levels(retail), levels(practice)
     if [x[0] for x in a] != [x[0] for x in b]:
@@ -117,6 +122,17 @@ def compare(label, retail, practice, retail_ram=None, practice_ram=None, check_p
     for (level, start_a, frames_a), (_, start_b, frames_b) in zip(a, b):
         loads.append(f"level {level} starts on video frame {start_a} and {start_b}")
         common = sorted(set(frames_a) & set(frames_b))
+        if settle and start_a != start_b:
+            # The game's time step follows the time that a frame took. While a level's first game frames still
+            # load, a run whose load ended on another video frame can take other steps (2 game frames in place of
+            # 3, for example). Differences there are left out; they must be gone after SETTLE_LIMIT game frames.
+            early, _ = differences(common, frames_a, frames_b, slice(0, LOGIC))
+            early = [fc for fc in early if fc <= SETTLE_LIMIT]
+            if early:
+                print(f"NOTE faithful ({label}): level {level}: the level started on another video frame, and "
+                      f"{len(early)} of its first {SETTLE_LIMIT} game frames differ (from game frame {early[0]}); "
+                      f"compared from game frame {SETTLE_LIMIT + 1}")
+                common = [fc for fc in common if fc > SETTLE_LIMIT]
         logic, transient = differences(common, frames_a, frames_b, slice(0, LOGIC))
         lag = [fc for fc in common if frames_b[fc][0] != frames_a[fc][0]]
         picture, _ = (differences(common, frames_a, frames_b, slice(LOGIC, None), similar) if check_picture
@@ -168,6 +184,7 @@ def compare(label, retail, practice, retail_ram=None, practice_ram=None, check_p
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--with-features", action="store_true")
+    ap.add_argument("--with-strip", action="store_true", help="also run with only the timing strip on")
     ap.add_argument("--reuse-retail", action="store_true", help="use the retail trace of the last run")
     a = ap.parse_args()
     if a.reuse_retail:
@@ -179,6 +196,12 @@ def main():
     if a.with_features:
         on, _ = record("practice-features", harness.PRACTICE_ROM, harness.PRACTICE_ELF, "on")
         compare("features on", retail, on, check_picture=False)
+    if a.with_strip:
+        # The strip draws on the picture and changes the VI's event queue, so only the logic and the lag count.
+        strip, _ = record("practice-strip", harness.PRACTICE_ROM, harness.PRACTICE_ELF, "strip")
+        # Its time moves the end of a load by a few video frames, and with it the time steps of the level's first
+        # game frames: those are left out (settle).
+        ok = compare("timing strip on", retail, strip, check_picture=False, settle=True) and ok
     sys.exit(0 if ok else 1)
 
 

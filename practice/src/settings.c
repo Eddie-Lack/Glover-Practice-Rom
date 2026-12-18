@@ -14,13 +14,16 @@ _Static_assert(sizeof(SavedSettings) == 64, "the saved settings must fill the 8 
 _Static_assert(HUD_COUNT + 2 <= HUD_SLOTS, "the menu look fills the two free HUD slots of the saved settings");
 _Static_assert(HUD_COUNT <= HUD_SLOTS, "every HUD item needs a place in the saved settings");
 _Static_assert(__builtin_offsetof(Settings, bindButtons) == 0x0C && __builtin_offsetof(Settings, hud) == 0x2A &&
-                   __builtin_offsetof(Settings, menuOpacity) == 0x4B && __builtin_offsetof(Settings, trainerLog) == 0x4E && __builtin_offsetof(Settings, debugPadL) == 0x51 && __builtin_offsetof(Settings, instantReset) == 0x52,
+                   __builtin_offsetof(Settings, menuOpacity) == 0x4B && __builtin_offsetof(Settings, trainerLog) == 0x4E && __builtin_offsetof(Settings, debugPadL) == 0x51 && __builtin_offsetof(Settings, instantReset) == 0x52 && __builtin_offsetof(Settings, timingStrip) == 0x53,
                "tests/layout.py has the offsets");
 
 /* The saved settings have no free flag bit and no free byte. hudOn has 16 bits for 13 HUD slots, so its top bit holds
  * instantReset. Settings saved before it was added have the bit clear, which is the default, so the version stays. */
 #define SAVED_INSTANT_BIT 15
-_Static_assert(HUD_SLOTS <= SAVED_INSTANT_BIT, "the instant reset's bit must be free");
+/* The bit below it holds timingStrip, by the same rule. */
+#define SAVED_STRIP_BIT 14
+_Static_assert(HUD_SLOTS <= SAVED_STRIP_BIT, "the timing strip's and the instant reset's bits must be free");
+_Static_assert(sizeof(Settings) == 0x54, "the Controller Pak note holds the whole Settings structure");
 
 /* Places in units of 2 pixels, clear of the game's own HUD (its icons at the top left, the score at the top right,
  * a level's countdown at the top centre, the health at the bottom left and the lives at the bottom right), of each
@@ -114,6 +117,7 @@ static void Pack(SavedSettings *s) {
     s->hudPlace[HUD_COUNT + 1][0] = settings.menuDown;
     s->hudPlace[HUD_COUNT + 1][1] = (u8)((settings.trainerLog & 15) | (settings.trainerHold << 4));
     s->hudOn |= (settings.instantReset & 1) << SAVED_INSTANT_BIT;
+    s->hudOn |= (settings.timingStrip & 1) << SAVED_STRIP_BIT;
     for (int i = 0; i < BIND_SLOTS; i++) {
         s->bindButtons[i] = settings.bindButtons[i];
     }
@@ -143,6 +147,7 @@ static int Unpack(const SavedSettings *s) {
     settings.trainerHold = s->hudPlace[HUD_COUNT + 1][1] >> 4;
     SettingsFixMenuLook();
     settings.instantReset = (s->hudOn >> SAVED_INSTANT_BIT) & 1;
+    settings.timingStrip = (s->hudOn >> SAVED_STRIP_BIT) & 1;
     for (int i = 0; i < BIND_SLOTS; i++) {
         settings.bindButtons[i] = s->bindButtons[i];
     }

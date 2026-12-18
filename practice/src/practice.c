@@ -19,6 +19,7 @@
 #include "saveedit.h"
 #include "savestate.h"
 #include "settings.h"
+#include "strip.h"
 #include "text.h"
 #include "trainers.h"
 
@@ -44,6 +45,8 @@ void PracticeInit(void) {
     SettingsDefault();
     SettingsLoadAtBoot();
     practice.magic = PRACTICE_MAGIC;
+    /* A saved strip starts here, before the logos: the scheduler exists and the game has not drawn yet. */
+    StripApply();
 }
 
 /* The fog switch. The draw thread builds a frame's display list in one go, from SendLastFrame to PrintTimers. The
@@ -89,6 +92,8 @@ void PracticePrintTimers(void) {
     PrintTimers();
     u32 t0 = osGetCount();
     practice.drawFrames++;
+    /* The timing strip names the frame on the screen by this tag (strip.c). */
+    stripTag[draw_buffer & 1] = (u8)dispFrameCount;
     if (run.collInfo) {
         CollInfoUpdate();
     }
@@ -145,6 +150,7 @@ void PracticePrintTimers(void) {
     osWritebackDCache(start, (g - start) * sizeof(Gfx));
     *glistp++ = GfxDisplayList(start);
     practice.textFrames++;
+    stripTag[draw_buffer & 1] |= STRIP_TAG_TEXT;
     PerfEnd(t0);
 }
 
@@ -163,6 +169,9 @@ void PracticeClearText(void) {
         }
         GameTimerExclude(__osViIntrCount - start);
         HudResetLag();
+    }
+    if (settings.timingStrip != strip.on) {
+        StripApply();
     }
     u32 t0 = osGetCount();
     ActionsGameFrame();

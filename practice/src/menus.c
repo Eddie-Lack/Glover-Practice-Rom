@@ -700,6 +700,7 @@ static const MenuItem inspectItems[] = {
     SUBMENU("Hide objects", hideMenu),
     WARN_VIEW("Spawn actor", spawnView, "Modified game! May crash. Edits your save"),
     WARN("Show missed taps", &run.missedTaps, "Timing changes! Needs the input display"),
+    WARN("Timing strip", &settings.timingStrip, "For video captures. Save settings keeps it"),
     SUBMENU("Memory corruption", corruptMenu),
 };
 static MENU(inspectMenu, "Inspect", inspectItems);

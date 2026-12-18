@@ -21,6 +21,7 @@
 #include "recording.h"
 #include "saveedit.h"
 #include "settings.h"
+#include "strip.h"
 
 Input input;
 Press presses[PRESS_HISTORY];
@@ -127,6 +128,7 @@ static void DebugPad(void) {
 static void Frame(u8 cntlr, void (*read)(u8)) {
     u32 t0 = osGetCount();
 
+    stripReads++; /* the timing strip counts the controller thread's frame messages */
     if (run.frameLog) {
         frameLogReads++;
     } else if (frameLogReads) {

@@ -1,5 +1,9 @@
 # Changelog
 
+## Not yet released
+
+- Inspect: "Timing strip" shows a band of blocks at the bottom of the picture. A video capture of it can be read by `tools/stripdecode.py`, which measures the video rate, loads, saves and lag.
+
 ## 0.9.41 (2026-11-26)
 
 - Actors: the details page no longer shows "Only while a level runs".
