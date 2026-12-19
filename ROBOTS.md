@@ -9,6 +9,8 @@ handed out as a patch that players apply to their own ROM. Read this file first,
 - **Never commit a ROM**, or any file that holds data copied from one: a patched ROM, memory dumps, savestates,
   extracted textures or sounds. Patch files (BPS, IPS) are built, not committed, unless a release asks for one.
   Demo reels and other videos are not committed either.
+  One exception, allowed by the owner: `site/portal.html` (glover.love/portal) holds the goal portal's model,
+  textures and animation from the ROM.
 - **Never use leaked original source code**, the N64 SDK's source, or code from other practice ROMs or ports, in
   any form. Public documentation and your own design are fine. gloveworld's code, tools and docs may be used.
 - **The Expansion Pak is required.** Practice code, its data and savestates live in the upper 4 MB of RAM. Without

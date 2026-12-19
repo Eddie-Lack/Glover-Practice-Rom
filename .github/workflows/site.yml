@@ -74,6 +74,7 @@ jobs:
           python3 tools/mksite.py patchpage.html glovebox.json out/index.html
           cp -r site/music out/music
           if [ -f hboat/hboat.html ]; then cp hboat/hboat.html out/hboat.html; fi
+          mkdir -p out/portal && cp site/portal.html out/portal/index.html
           touch out/.nojekyll
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
